@@ -12,24 +12,59 @@ type Message = {
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function sendMessage() {
+  async function sendMessage() {
     const question = input.trim();
-    if (!question) return;
 
-    const answer =
-      "Salut ! Je suis Roblox AI Assistant 🎮\n\n" +
-      "Je suis ton assistant spécialisé Roblox et Luau. " +
-      "Je peux t'aider à créer des scripts, comprendre le code et corriger des erreurs.\n\n" +
-      "Pour le moment, ma connexion à l'intelligence artificielle est en préparation !";
+    if (!question || loading) return;
 
-    setMessages((old) => [
-      ...old,
-      { role: "user", content: question },
-      { role: "assistant", content: answer }
-    ]);
+    const newMessages: Message[] = [
+      ...messages,
+      { role: "user", content: question }
+    ];
 
+    setMessages(newMessages);
     setInput("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          messages: newMessages
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erreur de connexion.");
+      }
+
+      setMessages([
+        ...newMessages,
+        {
+          role: "assistant",
+          content: data.reply
+        }
+      ]);
+    } catch (error) {
+      setMessages([
+        ...newMessages,
+        {
+          role: "assistant",
+          content: error instanceof Error
+            ? "Erreur : " + error.message
+            : "Impossible de contacter l'IA."
+        }
+      ]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -39,10 +74,7 @@ export default function Home() {
           ROBLOX <span>AI</span>
         </div>
 
-        <button
-          className="new-chat"
-          onClick={() => setMessages([])}
-        >
+        <button className="new-chat" onClick={() => setMessages([])}>
           <Plus size={17} /> Nouveau chat
         </button>
 
@@ -93,6 +125,12 @@ export default function Home() {
                   {message.content}
                 </div>
               ))}
+
+              {loading && (
+                <div className="message">
+                  🤖 Roblox AI réfléchit...
+                </div>
+              )}
             </div>
           )}
 
@@ -115,7 +153,7 @@ export default function Home() {
               }}
             />
 
-            <button className="send" type="submit" aria-label="Envoyer">
+            <button className="send" type="submit" disabled={loading}>
               <Send size={19} />
             </button>
           </form>
