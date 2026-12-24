@@ -391,20 +391,47 @@ ${searchContext}
     const data: unknown = await response.json();
 
     if (!response.ok) {
-      const errorMessage =
-        isRecord(data) &&
-        isRecord(data.error) &&
-        typeof data.error.message === "string"
-          ? data.error.message
-          : "Erreur du fournisseur IA.";
+  const errorMessage =
+    isRecord(data) &&
+    isRecord(data.error) &&
+    typeof data.error.message === "string"
+      ? data.error.message
+      : "Erreur du fournisseur IA.";
 
-      console.error("Erreur Groq:", response.status, errorMessage);
+  console.error("Erreur Groq:", response.status, errorMessage);
 
-      return NextResponse.json(
-        { error: errorMessage },
-        { status: response.status }
-      );
-    }
+  const isRateLimit =
+    response.status === 429 ||
+    /rate limit|tokens per minute|\bTPM\b/i.test(errorMessage);
+
+  if (isRateLimit) {
+    const retryMatch = errorMessage.match(/try again in ([0-9.]+)s/i);
+    const seconds = retryMatch
+      ? Math.ceil(Number(retryMatch[1]))
+      : 20;
+
+    return NextResponse.json(
+      {
+        error: `⏳ Roblox AI a atteint temporairement sa limite de tokens. Attends environ ${seconds} secondes, puis réessaie !`,
+        retryable: true,
+        retryAfterSeconds: seconds
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(seconds)
+        }
+      }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      error: "Roblox AI rencontre un problème temporaire. Réessaie dans quelques instants."
+    },
+    { status: response.status }
+  );
+}
 
     // 8. Récupération de la réponse.
     const choices =
