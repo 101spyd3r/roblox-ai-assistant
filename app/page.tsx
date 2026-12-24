@@ -31,6 +31,7 @@ type Message = {
   content: string;
 };
 
+// BLOC DE CODE AVEC BOUTON COPIER
 function CodeBlock({ children }: { children: ReactNode }) {
   const codeRef = useRef<HTMLPreElement>(null);
   const [copied, setCopied] = useState(false);
@@ -85,13 +86,3 @@ function CodeBlock({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-function MarkdownMessage({ content }: { content: string }) {
-  return (
-    <div className="markdown-content">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeHighlight]}
-        components={{
-          pre: ({ children }) => (
-            <CodeBlock>{children}
