@@ -1,164 +1,63 @@
 
 "use client";
 
-import { useState } from "react";
-import { Bot, Send, Code2, Bug, Sparkles, Plus } from "lucide-react";
+import { useEffect, useRef, useState, Children, isValidElement } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeHighlight from "rehype-highlight";
+import {
+  Bot, Send, Code2, Bug, Sparkles, Plus, Copy, Check, User
+} from "lucide-react";
 
 type Message = {
   role: "user" | "assistant";
   content: string;
 };
 
-export default function Home() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
+function CodeBlock({ children }: { children: React.ReactNode }) {
+  const codeRef = useRef<HTMLElement>(null);
+  const [copied, setCopied] = useState(false);
 
-  async function sendMessage() {
-    const question = input.trim();
+  const child = Children.toArray(children).find(isValidElement);
+  const props = child && isValidElement(child)
+    ? child.props as { className?: string; children?: React.ReactNode }
+    : undefined;
 
-    if (!question || loading) return;
+  const language = props?.className?.replace("language-", "") || "code";
 
-    const newMessages: Message[] = [
-      ...messages,
-      { role: "user", content: question }
-    ];
-
-    setMessages(newMessages);
-    setInput("");
-    setLoading(true);
-
+  async function copyCode() {
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          messages: newMessages
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Erreur de connexion.");
-      }
-
-      setMessages([
-        ...newMessages,
-        {
-          role: "assistant",
-          content: data.reply
-        }
-      ]);
-    } catch (error) {
-      setMessages([
-        ...newMessages,
-        {
-          role: "assistant",
-          content: error instanceof Error
-            ? "Erreur : " + error.message
-            : "Impossible de contacter l'IA."
-        }
-      ]);
-    } finally {
-      setLoading(false);
+      await navigator.clipboard.writeText(codeRef.current?.textContent || "");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      alert("Impossible de copier le code.");
     }
   }
 
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="logo">
-          ROBLOX <span>AI</span>
-        </div>
-
-        <button className="new-chat" onClick={() => setMessages([])}>
-          <Plus size={17} /> Nouveau chat
+    <div className="code-block">
+      <div className="code-header">
+        <span className="code-language">{language.toUpperCase()}</span>
+        <button className="copy-button" onClick={copyCode}>
+          {copied ? <Check size={15} /> : <Copy size={15} />}
+          {copied ? "Copié !" : "Copier le code"}
         </button>
-
-        <p className="sidebar-label">TON ASSISTANT</p>
-        <div className="history">🎮 Roblox Assistant</div>
-        <div className="history">💻 Scripts Luau</div>
-        <div className="history">🛠️ Aide au développement</div>
-      </aside>
-
-      <main className="main">
-        <header className="topbar">
-          <Bot size={20} /> Roblox AI Assistant
-        </header>
-
-        <section className="chat">
-          {messages.length === 0 ? (
-            <div className="welcome">
-              <h1>
-                Salut, <span className="purple">développeur !</span>
-              </h1>
-              <p>
-                Ton assistant intelligent spécialisé Roblox.
-                <br />
-                Que veux-tu créer aujourd'hui ?
-              </p>
-
-              <div className="tools">
-                <button className="tool" onClick={() => setInput("Crée un système de sprint Roblox")}>
-                  <Code2 size={17} /> Générer un script
-                </button>
-
-                <button className="tool" onClick={() => setInput("Aide-moi à corriger ce script Luau")}>
-                  <Bug size={17} /> Corriger du code
-                </button>
-
-                <button className="tool" onClick={() => setInput("Donne-moi une idée de jeu Roblox")}>
-                  <Sparkles size={17} /> Idée de jeu
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="messages">
-              {messages.map((message, index) => (
-                <div
-                  key={index}
-                  className={`message ${message.role}`}
-                >
-                  {message.content}
-                </div>
-              ))}
-
-              {loading && (
-                <div className="message">
-                  🤖 Roblox AI réfléchit...
-                </div>
-              )}
-            </div>
-          )}
-
-          <form
-            className="composer"
-            onSubmit={(event) => {
-              event.preventDefault();
-              sendMessage();
-            }}
-          >
-            <textarea
-              placeholder="Demande quelque chose à Roblox AI..."
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  sendMessage();
-                }
-              }}
-            />
-
-            <button className="send" type="submit" disabled={loading}>
-              <Send size={19} />
-            </button>
-          </form>
-        </section>
-      </main>
+      </div>
+      <pre>
+        <code ref={codeRef} className={props?.className}>
+          {props?.children}
+        </code>
+      </pre>
     </div>
   );
 }
+
+function MarkdownMessage({ content }: { content: string }) {
+  return (
+    <div className="markdown-content">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeHighlight]}
+        components={{
+          pre: ({ children }) => <CodeBlock>{children}
