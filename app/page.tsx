@@ -1,5 +1,4 @@
 
-{"language":"tsx"}
 "use client";
 
 import {
